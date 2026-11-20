@@ -25,7 +25,8 @@ import { Usuario } from './usuario.entidad';
 )
 @Check(
   'chk_versiones_mime',
-  "mime_type = 'application/pdf'",
+  // 11-tipos-archivo-documentos.sql: los mismos MIME de documentos/tipos-archivo.ts.
+  "mime_type IN ('application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv')",
 )
 export class VersionDocumento {
   @PrimaryGeneratedColumn({
