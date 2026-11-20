@@ -21,7 +21,7 @@ import type {
 const BASE = '/publico';
 
 /**
- * URL de navegador hacia un PDF.
+ * URL de navegador hacia el archivo de un documento.
  *
  * Devuelve una cadena y no una promesa a propósito: los botones "Ver" y
  * "Descargar" son un `<a href>`, no una descarga por axios. Traer un PDF

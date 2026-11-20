@@ -75,7 +75,7 @@ export function formatearFechaPublicacion(iso: string | null): string {
   }).format(fecha);
 }
 
-/** Tamaño del PDF en una unidad que se lea de un vistazo. */
+/** Tamaño del archivo en una unidad que se lea de un vistazo. */
 export function formatearTamano(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '';
   const mb = bytes / (1024 * 1024);

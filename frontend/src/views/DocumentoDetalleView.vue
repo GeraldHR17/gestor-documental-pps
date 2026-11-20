@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Detalle del documento (CU-017): metadatos, visor PDF embebido, historial
-// completo de versiones y las acciones de estado según permisos.
+// completo de versiones y las acciones de estado según permisos. El visor
+// solo existe para el PDF; para Word, Excel y CSV se muestra una tarjeta
+// con los datos del archivo y su descarga.
 //
 // El visor NO apunta al endpoint con un `<iframe src="/documentos/1/visualizar">`:
 // esa petición la haría el navegador por su cuenta, sin la cabecera
@@ -16,10 +18,12 @@ import { useAutenticacion } from '@/composables/useAutenticacion';
 import ModalConfirmacion from '@/components/ModalConfirmacion.vue';
 import ZonaCargaPdf from '@/components/ZonaCargaPdf.vue';
 import BadgeEstadoDocumento from '@/components/BadgeEstadoDocumento.vue';
+import InsigniaTipoArchivo from '@/components/InsigniaTipoArchivo.vue';
 import {
+  definicionTipoArchivo,
   formatearFecha,
   formatearTamano,
-  type ArchivoPdfInspeccionado,
+  type ArchivoInspeccionado,
 } from '@/lib/documentos.config';
 import {
   LONGITUD_MAXIMA_COMENTARIO_VERSION,
@@ -74,6 +78,18 @@ const urlVisor = ref<string | null>(null);
 const cargandoVisor = ref(false);
 const errorVisor = ref<string | null>(null);
 
+const versionEnVisor = computed(
+  () =>
+    documento.value?.versiones?.find((version) => version.numeroVersion === versionSeleccionada.value) ??
+    null,
+);
+
+const tipoEnVisor = computed(() =>
+  versionEnVisor.value
+    ? definicionTipoArchivo(versionEnVisor.value.tipoArchivo, versionEnVisor.value.mimeType)
+    : null,
+);
+
 /**
  * Un `blob:` ocupa memoria hasta que se revoca explícitamente. Se libera el
  * anterior en cada cambio de versión y al desmontar la vista; sin esto,
@@ -90,9 +106,15 @@ function liberarUrlVisor(): void {
 async function cargarVisor(): Promise<void> {
   if (versionSeleccionada.value === null) return;
 
-  cargandoVisor.value = true;
   errorVisor.value = null;
   liberarUrlVisor();
+
+  // Word, Excel y CSV no se muestran en el navegador: la API los entrega
+  // siempre como descarga, así que pedir el blob aquí solo gastaría la
+  // transferencia. La tarjeta del archivo ofrece la descarga.
+  if (tipoEnVisor.value && !tipoEnVisor.value.visualizableEnNavegador) return;
+
+  cargandoVisor.value = true;
 
   try {
     const blob = await documentosService.obtenerBlobVisualizacion(
@@ -143,7 +165,7 @@ async function descargar(numeroVersion: number, nombreArchivo: string): Promise<
 
 const mostrarFormularioVersion = ref(false);
 // La zona de carga ya entrega el archivo validado (o null).
-const archivoVersion = ref<ArchivoPdfInspeccionado | null>(null);
+const archivoVersion = ref<ArchivoInspeccionado | null>(null);
 const comentarioVersion = ref('');
 const guardandoVersion = ref(false);
 const mostrarModalVersion = ref(false);
@@ -443,7 +465,7 @@ onMounted(cargar);
           </dl>
         </section>
 
-        <!-- Visor PDF -->
+        <!-- Visor PDF; tarjeta del archivo para los demás tipos -->
         <section
           class="xl:col-span-2 bg-surface-container-lowest rounded-primary border border-surface-alt p-gutter-lg flex flex-col gap-gutter-sm"
         >
@@ -461,7 +483,40 @@ onMounted(cargar);
             </select>
           </div>
 
-          <p v-if="cargandoVisor" class="font-body-md text-body-md text-secondary">
+          <div
+            v-if="versionEnVisor && tipoEnVisor && !tipoEnVisor.visualizableEnNavegador"
+            class="rounded-primary border border-surface-alt bg-surface-container-low p-gutter-lg flex flex-col sm:flex-row sm:items-center gap-gutter-sm"
+          >
+            <span
+              aria-hidden="true"
+              class="material-symbols-outlined text-[36px] text-secondary shrink-0"
+            >
+              {{ tipoEnVisor.icono }}
+            </span>
+            <div class="min-w-0 flex-1 flex flex-col gap-1">
+              <p class="font-body-lg text-body-lg font-semibold text-on-surface break-all">
+                {{ versionEnVisor.nombreArchivoOriginal }}
+              </p>
+              <p class="flex flex-wrap items-center gap-2 font-body-md text-body-md text-secondary">
+                <InsigniaTipoArchivo :tipo="versionEnVisor.tipoArchivo" :mime-type="versionEnVisor.mimeType" />
+                <span>{{ formatearTamano(versionEnVisor.tamanoBytes) }}</span>
+                <span>· Versión {{ versionEnVisor.numeroVersion }}</span>
+              </p>
+              <p class="font-body-md text-body-md text-secondary">
+                Los archivos {{ tipoEnVisor.etiqueta }} no tienen vista previa: descárguelo para abrirlo.
+              </p>
+            </div>
+            <button
+              type="button"
+              :disabled="descargando"
+              class="h-touch-target px-gutter-lg bg-surface-container-lowest text-on-surface font-label-sm text-label-sm rounded-primary border border-on-surface hover:bg-surface-container transition-colors flex items-center justify-center gap-2 shrink-0 disabled:opacity-40"
+              @click="descargar(versionEnVisor.numeroVersion, versionEnVisor.nombreArchivoOriginal)"
+            >
+              <span aria-hidden="true" class="material-symbols-outlined text-[18px]">download</span>
+              Descargar
+            </button>
+          </div>
+          <p v-else-if="cargandoVisor" class="font-body-md text-body-md text-secondary">
             <TextoCarga />
           </p>
           <p
@@ -539,9 +594,12 @@ onMounted(cargar);
                 </td>
                 <td class="py-gutter-sm px-gutter-lg max-w-xs">
                   <span class="block truncate">{{ version.nombreArchivoOriginal }}</span>
-                  <span class="text-secondary">
+                  <span class="text-secondary inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <InsigniaTipoArchivo :tipo="version.tipoArchivo" :mime-type="version.mimeType" />
                     {{ formatearTamano(version.tamanoBytes) }}
-                    <template v-if="version.numeroPaginas !== null">
+                    <template
+                      v-if="definicionTipoArchivo(version.tipoArchivo, version.mimeType).tipo === 'pdf' && version.numeroPaginas !== null"
+                    >
                       · {{ version.numeroPaginas }} {{ version.numeroPaginas === 1 ? 'página' : 'páginas' }}
                     </template>
                   </span>
@@ -564,7 +622,7 @@ onMounted(cargar);
                 <td class="py-gutter-sm px-gutter-lg text-right space-x-1 whitespace-nowrap">
                   <button
                     type="button"
-                    title="Ver esta versión"
+                    :title="definicionTipoArchivo(version.tipoArchivo, version.mimeType).visualizableEnNavegador ? 'Ver esta versión' : 'Mostrar los datos de esta versión'"
                     class="w-touch-target h-touch-target rounded-secondary hover:bg-surface-container text-secondary hover:text-on-surface transition-colors inline-flex items-center justify-center"
                     @click="versionSeleccionada = version.numeroVersion"
                   >

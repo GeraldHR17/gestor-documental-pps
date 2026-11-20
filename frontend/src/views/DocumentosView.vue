@@ -12,6 +12,7 @@ import { useNotificaciones } from '@/composables/useNotificaciones';
 import { useAutenticacion } from '@/composables/useAutenticacion';
 import ModalConfirmacion from '@/components/ModalConfirmacion.vue';
 import BadgeEstadoDocumento from '@/components/BadgeEstadoDocumento.vue';
+import InsigniaTipoArchivo from '@/components/InsigniaTipoArchivo.vue';
 import SelectorBusqueda, { type OpcionBusqueda } from '@/components/SelectorBusqueda.vue';
 import { bloquearNegativos } from '@/lib/validaciones';
 import { ETIQUETAS_ESTADO_DOCUMENTO, formatearFecha } from '@/lib/documentos.config';
@@ -341,7 +342,15 @@ onMounted(() => {
                   <span class="block">{{ documento.nombreTipoDocumento }}</span>
                 </td>
                 <td class="py-gutter-sm px-gutter-lg">{{ documento.anio }}</td>
-                <td class="py-gutter-sm px-gutter-lg text-secondary whitespace-nowrap">
+                <!-- `celda-estado`: la insignia del tipo no se atenúa en las
+                     filas inactivas, para conservar su contraste. -->
+                <td class="celda-estado py-gutter-sm px-gutter-lg text-secondary whitespace-nowrap">
+                  <InsigniaTipoArchivo
+                    v-if="documento.versionVigente"
+                    :tipo="documento.versionVigente.tipoArchivo"
+                    :mime-type="documento.versionVigente.mimeType"
+                    class="mr-1"
+                  />
                   v{{ documento.versionVigente?.numeroVersion ?? 0 }}
                   <span v-if="documento.cantidadVersiones > 1">
                     ({{ documento.cantidadVersiones }} en total)
