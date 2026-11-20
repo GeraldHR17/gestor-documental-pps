@@ -24,7 +24,6 @@ import type { PayloadJwt } from '../autenticacion/estrategias/jwt.strategy';
 import { DocumentosService } from './documentos.service';
 import {
   AlmacenamientoDocumentosService,
-  MIME_TYPE_PDF,
   type ArchivoCargado,
 } from './almacenamiento-documentos.service';
 import { CrearVersionDto } from './dto/crear-version.dto';
@@ -115,13 +114,13 @@ export class VersionesDocumentosService {
           gestor.create(VersionDocumento, {
             idDocumento,
             numeroVersion: siguiente,
-            nombreArchivoOriginal: (archivo as ArchivoCargado).originalname,
+            nombreArchivoOriginal: almacenado.nombreArchivoOriginal,
             nombreArchivoSistema: almacenado.nombreArchivoSistema,
             rutaArchivo: almacenado.rutaArchivo,
             hashArchivo: almacenado.hashArchivo,
             algoritmoHash: almacenado.algoritmoHash,
             tamanoBytes: String(almacenado.tamanoBytes),
-            mimeType: MIME_TYPE_PDF,
+            mimeType: almacenado.mimeType,
             numeroPaginas: almacenado.numeroPaginas,
             comentarioVersion: dto.comentarioVersion?.trim() || null,
             idUsuarioCarga: usuario.idUsuario,
@@ -151,7 +150,8 @@ export class VersionesDocumentosService {
         hashArchivo: almacenado.hashArchivo,
         tamanoBytes: almacenado.tamanoBytes,
         numeroPaginas: almacenado.numeroPaginas,
-        nombreArchivoOriginal: (archivo as ArchivoCargado).originalname,
+        nombreArchivoOriginal: almacenado.nombreArchivoOriginal,
+        tipoArchivo: almacenado.tipoArchivo,
         duplicadoDeVersion: duplicadoDe?.numeroVersion ?? null,
       },
     });

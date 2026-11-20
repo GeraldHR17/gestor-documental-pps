@@ -6,6 +6,11 @@
 // decide el servicio (qué rechaza, con qué excepción y qué deja en la
 // bitácora), que es lo que puede romperse al tocar el código.
 
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { CachePermisosService } from '../comun/cache/cache-permisos.service';
 import { PermisoDenegadoException } from '../comun/excepciones/excepciones-autenticacion';
 import { BitacoraService } from '../bitacora/bitacora.service';
@@ -13,7 +18,17 @@ import type { PayloadJwt } from '../autenticacion/estrategias/jwt.strategy';
 import { Documento } from '../entidades/documento.entidad';
 
 import { DocumentosService } from './documentos.service';
-import { AlmacenamientoDocumentosService } from './almacenamiento-documentos.service';
+import {
+  AlmacenamientoDocumentosService,
+  type ArchivoCargado,
+} from './almacenamiento-documentos.service';
+import type { RegistrarDocumentoDto } from './dto/registrar-documento.dto';
+import {
+  CONTENIDO_CSV_UTF8_BOM,
+  CONTENIDO_DOCX,
+  CONTENIDO_PDF,
+  CONTENIDO_XLSX,
+} from '../../test/utilidades/archivos-prueba';
 import {
   ClasificacionInvalidaException,
   DocumentoNoEncontradoException,
@@ -143,6 +158,10 @@ function montar(
   const almacenamiento = {
     almacenar: jest.fn().mockResolvedValue({
       nombreArchivoSistema: 'uuid.pdf',
+      nombreArchivoOriginal: 'informe.pdf',
+      tipoArchivo: 'pdf',
+      mimeType: 'application/pdf',
+      numeroPaginas: 3,
       rutaArchivo: 'documentos/uuid.pdf',
       hashArchivo: 'a'.repeat(64),
       algoritmoHash: 'SHA-256',
@@ -629,5 +648,101 @@ describe('DocumentosService — categorías de varios niveles (spec-ajustes-nive
 
     expect(documento.nombreCategoriaRaiz).toBe('Información institucional');
     expect(documento.rutaCategoria).toEqual(['Información institucional', 'Organización']);
+  });
+});
+
+type LlamadaBitacora = [{ accion: string; detalles: Record<string, unknown> }];
+
+// Con el almacenamiento REAL sobre una carpeta temporal: se comprueba de
+// punta a punta qué guarda el registro para cada tipo de la tabla.
+describe('DocumentosService › registrar con cada tipo de archivo', () => {
+  let raiz: string;
+
+  beforeEach(async () => {
+    raiz = await mkdtemp(join(tmpdir(), 'gestor-documental-tipos-'));
+  });
+
+  afterEach(async () => {
+    await rm(raiz, { recursive: true, force: true });
+  });
+
+  const dto = {
+    titulo: 'Documento',
+    anio: 2026,
+    idCategoriaItsp: 5,
+    idTipoDocumento: 3,
+  } as unknown as RegistrarDocumentoDto;
+
+  it.each([
+    ['pdf', 'informe.pdf', 'application/pdf', CONTENIDO_PDF, 'application/pdf'],
+    [
+      'docx',
+      'acta.docx',
+      'application/octet-stream',
+      CONTENIDO_DOCX,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ],
+    [
+      'xlsx',
+      'presupuesto.xlsx',
+      'application/octet-stream',
+      CONTENIDO_XLSX,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ],
+    ['csv', 'datos.csv', 'application/vnd.ms-excel', CONTENIDO_CSV_UTF8_BOM, 'text/csv'],
+  ])('registra un %s con el MIME de la tabla y lo deja en la bitácora', async (tipo, nombre, mimeCliente, contenido, mimeEsperado) => {
+    const { servicio, gestorTransaccion, almacenamiento, bitacora } = montar();
+    const real = new AlmacenamientoDocumentosService({ get: () => raiz } as never);
+    almacenamiento.almacenar.mockImplementation((archivo: ArchivoCargado) =>
+      real.almacenar(archivo),
+    );
+
+    await servicio.registrar(
+      dto,
+      { originalname: nombre, mimetype: mimeCliente, size: contenido.length, buffer: contenido },
+      GESTOR,
+    );
+
+    const versionCreada = gestorTransaccion.create.mock.calls[1][1] as {
+      nombreArchivoSistema: string;
+      numeroPaginas: number | null;
+    };
+    expect(versionCreada).toMatchObject({
+      numeroVersion: 1,
+      nombreArchivoOriginal: nombre,
+      mimeType: mimeEsperado,
+      hashArchivo: createHash('sha256').update(contenido).digest('hex'),
+    });
+    expect(versionCreada.nombreArchivoSistema.endsWith(`.${tipo}`)).toBe(true);
+    if (tipo !== 'pdf') expect(versionCreada.numeroPaginas).toBeNull();
+
+    const entrada = (bitacora.registrar.mock.calls as LlamadaBitacora[]).find(
+      ([registro]) => registro.accion === 'CREAR_DOCUMENTO',
+    )?.[0];
+    expect(entrada?.detalles.tipoArchivo).toBe(tipo);
+  });
+
+  it('expone tipoArchivo en la versión de la respuesta', async () => {
+    const { servicio, repositorioVersiones } = montar();
+    repositorioVersiones.find.mockResolvedValueOnce([
+      {
+        idVersion: 1,
+        idDocumento: 1,
+        numeroVersion: 1,
+        nombreArchivoOriginal: 'libro.xlsx',
+        hashArchivo: 'c'.repeat(64),
+        algoritmoHash: 'SHA-256',
+        tamanoBytes: '10',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        numeroPaginas: null,
+        comentarioVersion: null,
+        fechaCarga: new Date('2026-01-01'),
+        idUsuarioCarga: 1,
+      },
+    ]);
+
+    const documento = await servicio.obtener(1, GESTOR);
+
+    expect(documento.versionVigente).toMatchObject({ tipoArchivo: 'xlsx', numeroPaginas: null });
   });
 });

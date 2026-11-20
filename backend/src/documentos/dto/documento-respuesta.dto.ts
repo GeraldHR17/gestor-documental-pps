@@ -5,6 +5,7 @@
 // completas, y devolverlas enteras arrastraría columnas que la vista no usa
 // (y, en el caso de `usuarios`, datos que no tiene por qué ver).
 
+import type { TipoArchivo } from '../tipos-archivo';
 import type { EstadoDocumento } from './filtros-documentos.dto';
 
 /** Par id/nombre de las etiquetas asociadas (N:M). */
@@ -27,7 +28,9 @@ export class VersionDocumentoRespuestaDto {
   /** Se expone como número: la columna es BIGINT y TypeORM la entrega como string. */
   tamanoBytes: number;
   mimeType: string;
-  /** `null` si el PDF no se pudo interpretar al cargarlo. */
+  /** Clave de la tabla de tipos (pdf, docx, xlsx, csv), deducida de `mimeType`. */
+  tipoArchivo: TipoArchivo;
+  /** Solo PDF; `null` en los demás tipos o si el PDF no se pudo interpretar. */
   numeroPaginas: number | null;
   comentarioVersion: string | null;
   fechaCarga: Date;

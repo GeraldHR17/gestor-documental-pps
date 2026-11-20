@@ -34,6 +34,7 @@ import { DocumentosService } from './documentos.service';
 import { VersionesDocumentosService, type ArchivoParaTransmitir } from './versiones-documentos.service';
 import { InterceptorPdf } from './interceptor-pdf';
 import type { ArchivoCargado } from './almacenamiento-documentos.service';
+import { tipoDesdeMime } from './tipos-archivo';
 
 import { RegistrarDocumentoDto } from './dto/registrar-documento.dto';
 import { ActualizarDocumentoDto } from './dto/actualizar-documento.dto';
@@ -152,7 +153,7 @@ export class DocumentosController {
   // —y por tanto sin JWT, permiso y verificación de estado— el PDF no es
   // alcanzable (RNF-004).
 
-  /** RF-027 — visor web: `inline`, para que el navegador lo muestre. */
+  /** RF-027 — visor web: `inline` para el PDF; el resto de tipos sale como descarga. */
   @Get(':id/visualizar')
   @RequierePermisos('documentos.consultar')
   async visualizar(
@@ -186,14 +187,21 @@ export class DocumentosController {
   private transmitir(
     archivo: ArchivoParaTransmitir,
     respuesta: Response,
-    disposicion: 'inline' | 'attachment',
+    disposicionPedida: 'inline' | 'attachment',
   ): StreamableFile {
-    respuesta.setHeader('Content-Type', archivo.mimeType);
+    // Solo el PDF se muestra en el navegador. Word, Excel y CSV salen
+    // siempre como descarga, también desde `visualizar`: nunca se
+    // interpretan ni se ejecutan en la pestaña.
+    const tipo = tipoDesdeMime(archivo.mimeType);
+    const disposicion = tipo.visualizableEnNavegador ? disposicionPedida : 'attachment';
+
+    respuesta.setHeader('Content-Type', tipo.mimeType);
     respuesta.setHeader('Content-Length', archivo.tamanoBytes);
     respuesta.setHeader(
       'Content-Disposition',
       `${disposicion}; filename="${this.nombreAscii(archivo.nombreArchivoOriginal)}"; filename*=UTF-8''${encodeURIComponent(archivo.nombreArchivoOriginal)}`,
     );
+    respuesta.setHeader('X-Content-Type-Options', 'nosniff');
     // Contenido privado por usuario y estado: no debe quedar en caches
     // intermedias ni en la del navegador.
     respuesta.setHeader('Cache-Control', 'private, no-store');
@@ -208,6 +216,6 @@ export class DocumentosController {
    * Se quitan además comillas y saltos de línea, que romperían la cabecera.
    */
   private nombreAscii(nombre: string): string {
-    return nombre.replace(/[^\x20-\x7E]/g, '_').replace(/["\\r\n]/g, '_');
+    return nombre.replace(/[^\x20-\x7E]/g, '_').replace(/["\\\r\n]/g, '_');
   }
 }

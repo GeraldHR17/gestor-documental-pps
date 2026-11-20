@@ -26,6 +26,7 @@ import { Documento } from '../entidades/documento.entidad';
 import { VersionDocumento } from '../entidades/version-documento.entidad';
 
 import { AlmacenamientoDocumentosService } from '../documentos/almacenamiento-documentos.service';
+import { tipoDesdeMime } from '../documentos/tipos-archivo';
 import { JerarquiaCategorias } from '../catalogos/jerarquia-categorias';
 
 import {
@@ -473,6 +474,7 @@ export class PortalPublicoService {
           dependencia: documento.dependencia?.nombre ?? null,
           numeroPaginas: version.numeroPaginas,
           tamanoBytes: Number(version.tamanoBytes),
+          tipoArchivo: tipoDesdeMime(version.mimeType).tipo,
           etiquetas: etiquetas.get(documento.idDocumento) ?? [],
         });
       });

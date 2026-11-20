@@ -34,6 +34,7 @@ import {
   AlmacenamientoDocumentosService,
   type ArchivoCargado,
 } from './almacenamiento-documentos.service';
+import { tipoDesdeMime } from './tipos-archivo';
 
 import { RegistrarDocumentoDto } from './dto/registrar-documento.dto';
 import { ActualizarDocumentoDto } from './dto/actualizar-documento.dto';
@@ -305,13 +306,13 @@ export class DocumentosService {
           gestor.create(VersionDocumento, {
             idDocumento: guardado.idDocumento,
             numeroVersion: 1,
-            nombreArchivoOriginal: (archivo as ArchivoCargado).originalname,
+            nombreArchivoOriginal: almacenado.nombreArchivoOriginal,
             nombreArchivoSistema: almacenado.nombreArchivoSistema,
             rutaArchivo: almacenado.rutaArchivo,
             hashArchivo: almacenado.hashArchivo,
             algoritmoHash: almacenado.algoritmoHash,
             tamanoBytes: String(almacenado.tamanoBytes),
-            mimeType: 'application/pdf',
+            mimeType: almacenado.mimeType,
             numeroPaginas: almacenado.numeroPaginas,
             comentarioVersion: 'Versión inicial',
             idUsuarioCarga: usuario.idUsuario,
@@ -332,6 +333,7 @@ export class DocumentosService {
       anio: dto.anio,
       hashArchivo: almacenado.hashArchivo,
       tamanoBytes: almacenado.tamanoBytes,
+      tipoArchivo: almacenado.tipoArchivo,
       idDependencia,
     });
 
@@ -454,7 +456,7 @@ export class DocumentosService {
 
     if (cantidadVersiones === 0) {
       throw new DocumentoNoPublicableException(
-        'Para publicar el documento debe cargarse al menos una versión en PDF',
+        'Para publicar el documento debe cargarse al menos una versión del archivo',
       );
     }
 
@@ -685,6 +687,7 @@ export class DocumentosService {
       // perder precisión; el techo real son 40 MB, así que cabe en number.
       tamanoBytes: Number(version.tamanoBytes),
       mimeType: version.mimeType,
+      tipoArchivo: tipoDesdeMime(version.mimeType).tipo,
       numeroPaginas: version.numeroPaginas,
       comentarioVersion: version.comentarioVersion,
       fechaCarga: version.fechaCarga,

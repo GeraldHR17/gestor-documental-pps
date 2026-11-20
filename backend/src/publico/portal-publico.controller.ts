@@ -32,6 +32,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 
 import { Publico } from '../comun/decoradores/publico.decorator';
+import { tipoDesdeMime } from '../documentos/tipos-archivo';
 
 import { PortalPublicoService, type ArchivoPublicoResuelto } from './portal-publico.service';
 import { FiltrosListadoPublicoDto } from './dto/filtros-publicos.dto';
@@ -219,11 +220,16 @@ export class PortalPublicoController {
     // 3. Solo ahora se toca el disco.
     const nombre = this.nombreDeDescarga(archivo);
 
-    respuesta.setHeader('Content-Type', archivo.mimeType);
+    // Solo el PDF se abre en el navegador; Word, Excel y CSV se entregan
+    // siempre como descarga, aunque se pida la URL de visualizar.
+    const tipo = tipoDesdeMime(archivo.mimeType);
+    const disposicionFinal = tipo.visualizableEnNavegador ? disposicion : 'attachment';
+
+    respuesta.setHeader('Content-Type', tipo.mimeType);
     respuesta.setHeader('Content-Length', archivo.tamanoBytes);
     respuesta.setHeader(
       'Content-Disposition',
-      `${disposicion}; filename="${this.aAscii(nombre)}"; filename*=UTF-8''${encodeURIComponent(nombre)}`,
+      `${disposicionFinal}; filename="${this.aAscii(nombre)}"; filename*=UTF-8''${encodeURIComponent(nombre)}`,
     );
 
     const contenido = await this.portalPublicoService.abrirArchivo(archivo.rutaArchivo);
@@ -287,7 +293,8 @@ export class PortalPublicoController {
       return archivo.nombreArchivoOriginal;
     }
 
-    return saneado.toLowerCase().endsWith('.pdf') ? saneado : `${saneado}.pdf`;
+    const { extension } = tipoDesdeMime(archivo.mimeType);
+    return saneado.toLowerCase().endsWith(extension) ? saneado : `${saneado}${extension}`;
   }
 
   /**

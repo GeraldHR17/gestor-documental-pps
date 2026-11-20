@@ -23,9 +23,12 @@ import {
   ArchivoInvalidoException,
   ArchivoNoDisponibleException,
 } from '../comun/excepciones/excepciones-documentos';
-
-/** PDF mínimo válido: lo que importa es que empiece con la firma `%PDF-`. */
-const CONTENIDO_PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n', 'latin1');
+import {
+  CONTENIDO_CSV_WINDOWS_1252,
+  CONTENIDO_DOCX,
+  CONTENIDO_PDF,
+  CONTENIDO_XLSX,
+} from '../../test/utilidades/archivos-prueba';
 
 function archivo(sobrescribir: Partial<ArchivoCargado> = {}): ArchivoCargado {
   return {
@@ -56,9 +59,9 @@ describe('AlmacenamientoDocumentosService', () => {
       expect(() => servicio.validar(undefined)).toThrow(ArchivoInvalidoException);
     });
 
-    it('rechaza una extensión distinta de .pdf', () => {
-      expect(() => servicio.validar(archivo({ originalname: 'informe.docx' }))).toThrow(
-        /extensión \.pdf/,
+    it('rechaza una extensión fuera de la tabla de tipos', () => {
+      expect(() => servicio.validar(archivo({ originalname: 'informe.txt' }))).toThrow(
+        /debe ser PDF, Word/,
       );
     });
 
@@ -127,6 +130,75 @@ describe('AlmacenamientoDocumentosService', () => {
       await expect(servicio.almacenar(archivo({ mimetype: 'text/plain' }))).rejects.toThrow(
         ArchivoInvalidoException,
       );
+    });
+  });
+
+  describe('tipos de archivo', () => {
+    it.each([
+      ['pdf', 'Informe.pdf', CONTENIDO_PDF, 'application/pdf', '.pdf'],
+      [
+        'docx',
+        'Acta de sesión.DOCX',
+        CONTENIDO_DOCX,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        '.docx',
+      ],
+      [
+        'xlsx',
+        'Presupuesto.xlsx',
+        CONTENIDO_XLSX,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        '.xlsx',
+      ],
+      ['csv', 'datos.csv', CONTENIDO_CSV_WINDOWS_1252, 'text/csv', '.csv'],
+    ])(
+      'guarda un %s con la extensión y el MIME de la tabla, su hash y sin tocar el contenido',
+      async (tipo, nombre, contenido, mimeType, extension) => {
+        const resultado = await servicio.almacenar(
+          archivo({
+            originalname: nombre,
+            // El cliente puede declarar cualquier cosa; para el PDF se
+            // conserva la comprobación de siempre.
+            mimetype: tipo === 'pdf' ? 'application/pdf' : 'application/octet-stream',
+            buffer: contenido,
+            size: contenido.length,
+          }),
+        );
+
+        expect(resultado.tipoArchivo).toBe(tipo);
+        expect(resultado.mimeType).toBe(mimeType);
+        expect(resultado.nombreArchivoSistema).toMatch(
+          new RegExp(`^[0-9a-f-]{36}\\${extension}$`),
+        );
+        expect(resultado.nombreArchivoOriginal.endsWith(extension)).toBe(true);
+        expect(resultado.hashArchivo).toBe(createHash('sha256').update(contenido).digest('hex'));
+
+        const guardado = await readFile(join(raiz, resultado.rutaArchivo));
+        expect(guardado.equals(contenido)).toBe(true);
+      },
+    );
+
+    it('no cuenta páginas fuera del PDF (pdf-lib no se ejecuta)', async () => {
+      const contarPaginas = jest.spyOn(servicio, 'contarPaginas');
+
+      const resultado = await servicio.almacenar(
+        archivo({ originalname: 'libro.xlsx', buffer: CONTENIDO_XLSX, size: CONTENIDO_XLSX.length }),
+      );
+
+      expect(resultado.numeroPaginas).toBeNull();
+      expect(contarPaginas).not.toHaveBeenCalled();
+    });
+
+    it('guarda el nombre original saneado', async () => {
+      const resultado = await servicio.almacenar(
+        archivo({
+          originalname: '..\\..\\Acta<1>.docx',
+          buffer: CONTENIDO_DOCX,
+          size: CONTENIDO_DOCX.length,
+        }),
+      );
+
+      expect(resultado.nombreArchivoOriginal).toBe('Acta 1.docx');
     });
   });
 

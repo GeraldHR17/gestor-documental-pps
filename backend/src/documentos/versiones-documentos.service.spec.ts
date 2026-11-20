@@ -5,13 +5,28 @@
 // visibilidad (eso está en documentos.service.spec.ts), sino qué hace este
 // servicio con el documento que aquél le devuelve.
 
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import type { PayloadJwt } from '../autenticacion/estrategias/jwt.strategy';
 import { BitacoraService } from '../bitacora/bitacora.service';
 import { Documento } from '../entidades/documento.entidad';
 
 import { VersionesDocumentosService } from './versiones-documentos.service';
 import { DocumentosService } from './documentos.service';
-import { AlmacenamientoDocumentosService } from './almacenamiento-documentos.service';
+import {
+  AlmacenamientoDocumentosService,
+  type ArchivoCargado,
+} from './almacenamiento-documentos.service';
+import { TIPOS_ARCHIVO_PERMITIDOS, type TipoArchivo } from './tipos-archivo';
+import {
+  CONTENIDO_CSV_UTF8,
+  CONTENIDO_DOCX,
+  CONTENIDO_PDF,
+  CONTENIDO_XLSX,
+} from '../../test/utilidades/archivos-prueba';
 import {
   TransicionEstadoInvalidaException,
   VersionNoEncontradaException,
@@ -90,6 +105,10 @@ function montar(opciones: {
   const almacenamiento = {
     almacenar: jest.fn().mockResolvedValue({
       nombreArchivoSistema: 'uuid.pdf',
+      nombreArchivoOriginal: 'informe.pdf',
+      tipoArchivo: 'pdf',
+      mimeType: 'application/pdf',
+      numeroPaginas: 3,
       rutaArchivo: 'documentos/uuid.pdf',
       hashArchivo: 'b'.repeat(64),
       algoritmoHash: 'SHA-256',
@@ -301,5 +320,79 @@ describe('VersionesDocumentosService', () => {
 
       expect(bitacora.registrar).not.toHaveBeenCalled();
     });
+  });
+});
+
+type LlamadaBitacora = [{ accion: string; detalles: Record<string, unknown> }];
+
+describe('VersionesDocumentosService › versiones de otro tipo', () => {
+  let raiz: string;
+
+  beforeEach(async () => {
+    raiz = await mkdtemp(join(tmpdir(), 'gestor-documental-versiones-'));
+  });
+
+  afterEach(async () => {
+    await rm(raiz, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['docx', 'acta-v2.docx', CONTENIDO_DOCX],
+    ['xlsx', 'libro-v2.xlsx', CONTENIDO_XLSX],
+    ['csv', 'datos-v2.csv', CONTENIDO_CSV_UTF8],
+    ['pdf', 'informe-v2.pdf', CONTENIDO_PDF],
+  ])(
+    'carga una versión %s sobre un documento cuya versión anterior es PDF',
+    async (tipo, nombre, contenido) => {
+      const { servicio, gestorTransaccion, almacenamiento, bitacora } = montar({
+        ultimaVersion: 1,
+        versionesExistentes: [{ numeroVersion: 1, hashArchivo: 'b'.repeat(64), mimeType: 'application/pdf' }],
+      });
+      const real = new AlmacenamientoDocumentosService({ get: () => raiz } as never);
+      almacenamiento.almacenar.mockImplementation((archivo: ArchivoCargado) =>
+        real.almacenar(archivo),
+      );
+
+      await servicio.crear(
+        7,
+        {},
+        {
+          originalname: nombre,
+          mimetype: tipo === 'pdf' ? 'application/pdf' : 'application/octet-stream',
+          size: contenido.length,
+          buffer: contenido,
+        },
+        GESTOR,
+      );
+
+      const creada = gestorTransaccion.create.mock.calls[0][1] as {
+        nombreArchivoSistema: string;
+      };
+      expect(creada).toMatchObject({
+        numeroVersion: 2,
+        mimeType: TIPOS_ARCHIVO_PERMITIDOS[tipo as TipoArchivo].mimeType,
+        nombreArchivoOriginal: nombre,
+        hashArchivo: createHash('sha256').update(contenido).digest('hex'),
+      });
+      expect(creada.nombreArchivoSistema.endsWith(`.${tipo}`)).toBe(true);
+
+      const entrada = (bitacora.registrar.mock.calls as LlamadaBitacora[]).find(
+        ([registro]) => registro.accion === 'CREAR_VERSION_DOCUMENTO',
+      )?.[0];
+      expect(entrada?.detalles).toMatchObject({ numeroVersion: 2, tipoArchivo: tipo });
+    },
+  );
+
+  it('entrega el MIME guardado de cada versión', async () => {
+    const mimeExcel = TIPOS_ARCHIVO_PERMITIDOS.xlsx.mimeType;
+    const { servicio } = montar({
+      versionesExistentes: [
+        { numeroVersion: 1, rutaArchivo: 'documentos/a.pdf', mimeType: 'application/pdf', tamanoBytes: '5', nombreArchivoOriginal: 'a.pdf' },
+        { numeroVersion: 2, rutaArchivo: 'documentos/b.xlsx', mimeType: mimeExcel, tamanoBytes: '6', nombreArchivoOriginal: 'b.xlsx' },
+      ],
+    });
+
+    expect((await servicio.obtenerArchivo(7, undefined, GESTOR, false)).mimeType).toBe(mimeExcel);
+    expect((await servicio.obtenerArchivo(7, 1, GESTOR, false)).mimeType).toBe('application/pdf');
   });
 });

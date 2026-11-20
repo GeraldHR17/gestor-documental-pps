@@ -417,6 +417,7 @@ describe('PortalPublicoService', () => {
           'id',
           'numeroPaginas',
           'tamanoBytes',
+          'tipoArchivo',
           'tipoDocumento',
           'titulo',
         ].sort(),

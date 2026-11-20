@@ -23,23 +23,16 @@ import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, type ReadStream } from 'node:fs';
 import { mkdir, stat, unlink, writeFile } from 'node:fs/promises';
-import { extname, join, resolve, sep } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 
-import {
-  ArchivoDemasiadoGrandeException,
-  ArchivoInvalidoException,
-  ArchivoNoDisponibleException,
-} from '../comun/excepciones/excepciones-documentos';
+import { ArchivoNoDisponibleException } from '../comun/excepciones/excepciones-documentos';
+import type { DefinicionTipoArchivo, TipoArchivo } from './tipos-archivo';
+import { sanearNombreOriginal, validarArchivoDocumento } from './validador-archivos';
 
-/** 40 MB — mismo valor que el CHECK de `versiones_documentos` (VP-07). */
-export const TAMANO_MAXIMO_BYTES = 41_943_040;
-export const TAMANO_MAXIMO_MB = TAMANO_MAXIMO_BYTES / (1024 * 1024);
-
-export const MIME_TYPE_PDF = 'application/pdf';
-
-/** Todo PDF válido empieza con estos 5 bytes; ver `%PDF-1.x` en la spec. */
-const FIRMA_PDF = '%PDF-';
+// Se reexportan desde aquí porque el interceptor y otros módulos ya los
+// importaban de este archivo; la definición vive en la tabla de tipos.
+export { MIME_TYPE_PDF, TAMANO_MAXIMO_BYTES, TAMANO_MAXIMO_MB } from './tipos-archivo';
 
 /** Subcarpeta dentro de la raíz de almacenamiento, y prefijo de `ruta_archivo`. */
 const SUBCARPETA_DOCUMENTOS = 'documentos';
@@ -61,10 +54,18 @@ export interface ArchivoAlmacenado {
   nombreArchivoSistema: string;
   /** Relativa a la raíz de almacenamiento, ej. `documentos/<uuid>.pdf`. */
   rutaArchivo: string;
+  /** Nombre que subió la persona, saneado y con la extensión de la tabla. */
+  nombreArchivoOriginal: string;
+  tipoArchivo: TipoArchivo;
+  /** El de la tabla de tipos, nunca el que declaró el cliente. */
+  mimeType: string;
   hashArchivo: string;
   algoritmoHash: string;
   tamanoBytes: number;
-  /** `null` si el PDF pasó la firma pero pdf-lib no pudo interpretarlo. */
+  /**
+   * Solo PDF. `null` si el PDF pasó la firma pero pdf-lib no pudo
+   * interpretarlo, y siempre `null` en Word, Excel y CSV.
+   */
   numeroPaginas: number | null;
 }
 
@@ -96,53 +97,33 @@ export class AlmacenamientoDocumentosService {
   }
 
   /**
-   * Las cuatro comprobaciones de RNF-005, en orden de costo creciente. Se
-   * ejecuta ANTES de tocar la base de datos: el CHECK de MySQL queda como
-   * última red de seguridad, no como el mecanismo que produce el mensaje.
+   * Comprobaciones de RNF-005: la extensión y el contenido real deben
+   * corresponder al mismo tipo de la tabla (ver `validador-archivos.ts`).
+   * Se ejecuta ANTES de tocar la base de datos: el CHECK de MySQL queda
+   * como última red de seguridad, no como el mecanismo que produce el
+   * mensaje.
    */
-  validar(archivo: ArchivoCargado | undefined): void {
-    if (!archivo) {
-      throw new ArchivoInvalidoException('Debe adjuntar un archivo PDF');
-    }
-
-    if (extname(archivo.originalname).toLowerCase() !== '.pdf') {
-      throw new ArchivoInvalidoException('El archivo debe tener extensión .pdf');
-    }
-
-    if (archivo.mimetype !== MIME_TYPE_PDF) {
-      throw new ArchivoInvalidoException('El archivo debe ser de tipo application/pdf');
-    }
-
-    if (!archivo.buffer || archivo.buffer.length === 0) {
-      throw new ArchivoInvalidoException('El archivo está vacío');
-    }
-
-    if (archivo.buffer.length > TAMANO_MAXIMO_BYTES) {
-      throw new ArchivoDemasiadoGrandeException(TAMANO_MAXIMO_MB);
-    }
-
-    // Ni la extensión ni el Content-Type los decide el servidor: ambos los
-    // envía el cliente y se pueden falsificar renombrando un .exe a .pdf.
-    // Los primeros bytes sí son el contenido real del archivo.
-    if (archivo.buffer.subarray(0, FIRMA_PDF.length).toString('latin1') !== FIRMA_PDF) {
-      throw new ArchivoInvalidoException(
-        'El contenido del archivo no corresponde a un PDF válido',
-      );
-    }
+  validar(archivo: ArchivoCargado | undefined): DefinicionTipoArchivo {
+    return validarArchivoDocumento(archivo);
   }
 
   /** Valida y escribe el archivo. No toca la base de datos. */
   async almacenar(archivo: ArchivoCargado | undefined): Promise<ArchivoAlmacenado> {
-    this.validar(archivo);
-    const contenido = (archivo as ArchivoCargado).buffer;
+    const definicion = this.validar(archivo);
+    const cargado = archivo as ArchivoCargado;
+    const contenido = cargado.buffer;
 
-    const nombreArchivoSistema = `${randomUUID()}.pdf`;
+    // La extensión en disco sale de la tabla y no del nombre que envió la
+    // persona; ya se comprobó que el contenido corresponde a ese tipo.
+    const nombreArchivoSistema = `${randomUUID()}${definicion.extension}`;
     const rutaArchivo = `${SUBCARPETA_DOCUMENTOS}/${nombreArchivoSistema}`;
     const rutaAbsoluta = this.rutaAbsolutaDe(rutaArchivo);
 
     // Se cuenta ANTES de escribir: si el conteo falla no pasa nada (queda
-    // null), pero así el archivo no se escribe dos veces ni se relee.
-    const numeroPaginas = await this.contarPaginas(contenido);
+    // null), pero así el archivo no se escribe dos veces ni se relee. Solo
+    // el PDF tiene páginas: pdf-lib no se ejecuta sobre los demás tipos.
+    const numeroPaginas =
+      definicion.tipo === 'pdf' ? await this.contarPaginas(contenido) : null;
 
     await mkdir(join(this.raizAlmacenamiento, SUBCARPETA_DOCUMENTOS), { recursive: true });
     await writeFile(rutaAbsoluta, contenido);
@@ -150,6 +131,9 @@ export class AlmacenamientoDocumentosService {
     return {
       nombreArchivoSistema,
       rutaArchivo,
+      nombreArchivoOriginal: sanearNombreOriginal(cargado.originalname, definicion),
+      tipoArchivo: definicion.tipo,
+      mimeType: definicion.mimeType,
       hashArchivo: createHash('sha256').update(contenido).digest('hex'),
       algoritmoHash: 'SHA-256',
       tamanoBytes: contenido.length,

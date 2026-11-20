@@ -28,6 +28,8 @@
 //   nombreArchivoOriginal          Puede arrastrar nombres internos del
 //                                  estilo "borrador_final_v3.pdf".
 
+import type { TipoArchivo } from '../../documentos/tipos-archivo';
+
 export class DocumentoPublicoDto {
   /**
    * Identificador numérico del documento. Es interno, pero se expone porque
@@ -46,10 +48,15 @@ export class DocumentoPublicoDto {
   tipoDocumento: string;
   /** Nombre de la dependencia; `null` cuando el documento no tiene. */
   dependencia: string | null;
-  /** De la versión vigente. `null` si el PDF no se pudo interpretar al cargarlo. */
+  /** De la versión vigente. Solo PDF: `null` en los demás tipos o si no se pudo interpretar. */
   numeroPaginas: number | null;
   /** De la versión vigente, como número: la columna es BIGINT y TypeORM la da como texto. */
   tamanoBytes: number;
+  /**
+   * Tipo de archivo de la versión vigente (pdf, docx, xlsx, csv). El portal
+   * ofrece "Ver" solo para pdf; el resto se descarga.
+   */
+  tipoArchivo: TipoArchivo;
   /** Solo los nombres: el público no necesita los identificadores. */
   etiquetas: string[];
 
