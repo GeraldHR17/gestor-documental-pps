@@ -376,6 +376,25 @@ function esUtf8Valido(contenido: Buffer): boolean {
 const LARGO_MAXIMO_NOMBRE_ORIGINAL = 255;
 
 /**
+ * Multer (busboy) lee el nombre del archivo de la cabecera multipart como
+ * latin1, aunque los navegadores lo envían en UTF-8: «sesión» llega como
+ * «sesiÃ³n». Si el texto solo tiene caracteres latin1 y, reinterpretado
+ * como UTF-8, es UTF-8 válido, se devuelve la versión decodificada; si no,
+ * se deja como llegó (ya era Unicode, o era latin1 de verdad).
+ */
+export function decodificarNombreMultipart(nombre: string): string {
+  // eslint-disable-next-line no-control-regex
+  if (!/^[\u0000-ÿ]*$/.test(nombre) || !/[\u0080-ÿ]/.test(nombre)) {
+    return nombre;
+  }
+  try {
+    return DECODIFICADOR_UTF8_ESTRICTO.decode(Buffer.from(nombre, 'latin1'));
+  } catch {
+    return nombre;
+  }
+}
+
+/**
  * Nombre que subió la persona, apto para guardarse en
  * `nombre_archivo_original` y para la cabecera de descarga: sin carpetas,
  * sin caracteres de control ni los que Windows no admite, y con la
@@ -386,7 +405,8 @@ export function sanearNombreOriginal(
   nombre: string,
   definicion: DefinicionTipoArchivo,
 ): string {
-  const sinCarpetas = nombre.split(/[\\/]/).pop() ?? '';
+  const sinCarpetas =
+    decodificarNombreMultipart(nombre).split(/[\\/]/).pop() ?? '';
 
   const base = sinCarpetas
     .slice(0, sinCarpetas.length - extname(sinCarpetas).length)

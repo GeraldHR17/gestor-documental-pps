@@ -22,6 +22,7 @@ import {
 } from '../../test/utilidades/archivos-prueba';
 import { TAMANO_MAXIMO_BYTES, TIPOS_ARCHIVO_PERMITIDOS } from './tipos-archivo';
 import {
+  decodificarNombreMultipart,
   leerEntradasZip,
   sanearNombreOriginal,
   validarArchivoDocumento,
@@ -353,5 +354,41 @@ describe('sanearNombreOriginal', () => {
     const nombre = sanearNombreOriginal(`${'a'.repeat(400)}.docx`, docx);
     expect(nombre).toHaveLength(255);
     expect(nombre.endsWith('.docx')).toBe(true);
+  });
+});
+
+describe('decodificarNombreMultipart', () => {
+  it('recupera las tildes que Multer entrega como latin1', () => {
+    const comoLlega = Buffer.from('Acta de sesión año.docx', 'utf8').toString(
+      'latin1',
+    );
+    expect(decodificarNombreMultipart(comoLlega)).toBe(
+      'Acta de sesión año.docx',
+    );
+  });
+
+  it('deja intacto un nombre ASCII', () => {
+    expect(decodificarNombreMultipart('informe-2026.pdf')).toBe(
+      'informe-2026.pdf',
+    );
+  });
+
+  it('deja intacto un nombre que ya llega en Unicode', () => {
+    expect(decodificarNombreMultipart('Acta de sesión – final.docx')).toBe(
+      'Acta de sesión – final.docx',
+    );
+  });
+
+  it('deja intacto un latin1 que no es UTF-8 válido', () => {
+    expect(decodificarNombreMultipart('año.csv')).toBe('año.csv');
+  });
+
+  it('se aplica al sanear el nombre original', () => {
+    const comoLlega = Buffer.from('Acta de sesión.docx', 'utf8').toString(
+      'latin1',
+    );
+    expect(sanearNombreOriginal(comoLlega, TIPOS_ARCHIVO_PERMITIDOS.docx)).toBe(
+      'Acta de sesión.docx',
+    );
   });
 });
