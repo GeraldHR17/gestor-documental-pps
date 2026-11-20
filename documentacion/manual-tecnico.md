@@ -31,7 +31,7 @@ Universidad Nacional de Costa Rica para la Municipalidad de Palmares.
 El sistema tiene dos partes:
 
 - **Gestión documental interna** (con inicio de sesión): registro de
-  documentos PDF con versiones, clasificación según la taxonomía del Índice
+  documentos (PDF, Word, Excel o CSV) con versiones, clasificación según la taxonomía del Índice
   de Transparencia del Sector Público (ITSP), publicación, catálogos,
   usuarios, roles, permisos, bitácora de auditoría e indicadores.
 - **Portal público de transparencia** (sin inicio de sesión): las páginas
@@ -74,7 +74,7 @@ flowchart LR
     A -->|archivos estaticos| F[Frontend Vue en htdocs]
     A -->|proxy /api| B[Backend NestJS 127.0.0.1:3100]
     B --> M[(MySQL 8)]
-    B --> S[Carpeta de documentos PDF]
+    B --> S[Carpeta de documentos]
     B --> C[Servidor SMTP]
     T[Servicio NSSM] -.->|ejecuta| B
 ```
@@ -249,7 +249,7 @@ de `htdocs`. Las plantillas son `.env.example`,
 | `LOGIN_BLOQUEO_MINUTOS` | Duración del bloqueo | No (15) |
 | `TOKEN_RECUPERACION_EXPIRACION_MIN` | Vigencia del enlace de recuperación | No (60) |
 | `TOKEN_VERIFICACION_EXPIRACION_HORAS` | Vigencia del enlace de verificación | No (24) |
-| `RUTA_ALMACENAMIENTO` | Carpeta de los PDF | No (`storage`) |
+| `RUTA_ALMACENAMIENTO` | Carpeta de los archivos de los documentos | No (`storage`) |
 | `BITACORA_RETENCION_MESES` | Meses de bitácora; `0` desactiva la purga | No (3) |
 | `SMTP_HOST`, `SMTP_PORT` | Servidor de correo saliente | En producción |
 | `SMTP_USER`, `SMTP_PASS` | Cuenta del correo saliente | En producción |
@@ -322,7 +322,7 @@ Además, `usuarios` se relaciona con `bitacora_logs`,
 | `dependencias` | Catálogo de dependencias municipales |
 | `etiquetas` | Catálogo de palabras clave |
 | `documentos` | Metadatos, estado y clasificación de cada documento |
-| `versiones_documentos` | Cada PDF cargado: nombre en disco, ruta, hash, tamaño y páginas |
+| `versiones_documentos` | Cada archivo cargado: nombre en disco, ruta, tipo (`mime_type`), hash, tamaño y páginas (solo PDF) |
 | `documentos_etiquetas` | Etiquetas de cada documento |
 | `bitacora_logs` | Bitácora de auditoría; `detalles` es JSON |
 | `sesiones_refresh_tokens` | Sesiones activas (hash del refresh token) |
@@ -469,8 +469,8 @@ Documentos:
 | PATCH | `/documentos/:id/despublicar` | `documentos.publicar` | Vuelve a borrador |
 | PATCH | `/documentos/:id/inactivar` | `documentos.inactivar` | Retiro lógico |
 | POST | `/documentos/:id/versiones` | `versiones.cargar` | Carga una versión nueva |
-| GET | `/documentos/:id/visualizar` | `documentos.consultar` | PDF en línea |
-| GET | `/documentos/:id/descargar` | `documentos.consultar` | PDF como descarga |
+| GET | `/documentos/:id/visualizar` | `documentos.consultar` | PDF en línea; Word, Excel y CSV como descarga |
+| GET | `/documentos/:id/descargar` | `documentos.consultar` | Archivo como descarga |
 
 Portal público, indicadores y salud:
 
@@ -482,8 +482,8 @@ Portal público, indicadores y salud:
 | GET | `/publico/secciones/:codigoSeccion/:codigoSubseccion/documentos` | Público | Documentos de una subsección |
 | GET | `/publico/categorias/:codigo` | Público | Cualquier categoría visible |
 | GET | `/publico/categorias/:codigo/documentos` | Público | Sus documentos propios |
-| GET | `/publico/documentos/:id/visualizar` | Público | PDF publicado en línea |
-| GET | `/publico/documentos/:id/descargar` | Público | PDF publicado como descarga |
+| GET | `/publico/documentos/:id/visualizar` | Público | PDF publicado en línea; Word, Excel y CSV como descarga |
+| GET | `/publico/documentos/:id/descargar` | Público | Archivo publicado como descarga |
 | GET | `/reportes/resumen` | `reportes.consultar` | Registrados, del mes, publicados y pendientes |
 | GET | `/reportes/por-categoria` | `reportes.consultar` | Documentos por categoría raíz |
 | GET | `/reportes/por-dependencia` | `reportes.consultar` | Documentos por dependencia |
@@ -607,7 +607,7 @@ total de URL que cambian y hasta 100 pares de códigos de sus descendientes.
 
 ### 8.1 Almacenamiento
 
-- Los PDF se guardan en `RUTA_ALMACENAMIENTO` (por defecto `storage/` junto
+- Los archivos se guardan en `RUTA_ALMACENAMIENTO` (por defecto `storage/` junto
   al backend), en la subcarpeta `documentos`, con un nombre UUID
   (`backend/src/documentos/almacenamiento-documentos.service.ts`).
 - La carpeta está fuera de `htdocs`: un documento solo se obtiene a través
@@ -617,13 +617,24 @@ total de URL que cambian y hasta 100 pares de códigos de sus descendientes.
 
 ### 8.2 Validación del archivo
 
+Los tipos admitidos salen de una sola tabla, `backend/src/documentos/tipos-archivo.ts`
+(espejo en `frontend/src/lib/documentos.config.ts`), y la validación vive en
+`validador-archivos.ts`. El tipo se decide por la extensión **y** por el
+contenido, que deben coincidir; el MIME que se guarda y se envía es el de la
+tabla, nunca el que declara el cliente.
+
 | Control | Regla |
 |---|---|
-| Tipo MIME | `application/pdf` |
-| Firma | El contenido empieza por `%PDF-` |
-| Tamaño | Hasta 40 MB (41 943 040 bytes), también como `CHECK` en la base |
+| Tipos | PDF (`application/pdf`), Word `.docx`, Excel `.xlsx` y CSV (`text/csv`); `CHECK chk_versiones_mime` en la base (script 11) |
+| Rechazados | `.doc`, `.xls` y los formatos con macros (`.docm`, `.xlsm`...), con un mensaje que sugiere `.docx` o `.xlsx` |
+| PDF | El contenido empieza por `%PDF-` y el MIME declarado es `application/pdf` |
+| Word y Excel | Firma ZIP y lectura solo del directorio central, sin descomprimir: `[Content_Types].xml`, entradas `word/` o `xl/`, sin `vbaProject.bin` ni hojas de macros, como máximo 10 000 entradas |
+| CSV | Sin bytes nulos; UTF-8 (con o sin BOM) o Windows-1252; el contenido no se modifica |
+| Tamaño | Hasta 40 MB (41 943 040 bytes) para todos, también como `CHECK` en la base |
+| Nombre | En disco, UUID con la extensión de la tabla; el original se guarda saneado (sin carpetas ni caracteres peligrosos) |
 | Integridad | Hash SHA-256 del contenido, guardado en `hash_archivo` |
-| Páginas | Se cuentan con `pdf-lib`; si el PDF no se puede leer, quedan vacías |
+| Páginas | Solo PDF, con `pdf-lib`; si no se puede leer, quedan vacías. En los demás tipos, siempre vacías |
+| Entrega | PDF en línea en `visualizar`; Word, Excel y CSV siempre como descarga (`attachment`), con `X-Content-Type-Options: nosniff` |
 
 La entrega usa `createReadStream` y `StreamableFile`: el archivo se transmite
 en partes y no se carga entero en memoria.
@@ -787,7 +798,7 @@ La referencia es `documentacion/design/DESIGN.md`; los tokens están en
 | Usuario de base de datos sin privilegios de `root` | `preparar-base-datos.ps1` | ISO 27001 A.9.2 |
 | Backend solo en `127.0.0.1`, detrás de Apache | `munidata.conf`, `.env` | ISO 27001 A.13.1 |
 | Cabeceras `nosniff`, `SAMEORIGIN`, CSP y `Referrer-Policy` | `frontend/public/.htaccess` | ISO 27001 A.14 |
-| PDF validado y fuera de `htdocs` | `almacenamiento-documentos.service.ts` | ISO 27001 A.12.2 |
+| Archivo validado y fuera de `htdocs` | `almacenamiento-documentos.service.ts` | ISO 27001 A.12.2 |
 | Mínimo de datos personales y acceso restringido | `usuarios`, permisos | Ley N.° 8968 |
 | Secretos fuera del repositorio | `.gitignore`, `.env.produccion` | ISO 27001 A.9.4 |
 
@@ -879,7 +890,7 @@ Para reemplazarlo:
 | Access token en memoria, refresh en cookie | Reduce la exposición ante XSS |
 | `synchronize: false` y scripts numerados | Cambios de esquema controlados y auditables |
 | Sin borrado físico de documentos | Trazabilidad y conservación documental |
-| PDF fuera de `htdocs`, servidos por la API | Control de permisos y registro de descargas |
+| Archivos fuera de `htdocs`, servidos por la API | Control de permisos y registro de descargas |
 | Sin Pinia | El estado compartido es pequeño; los composables bastan |
 | Códigos de categoría asignados por el sistema | Evita duplicados y mantiene URL predecibles |
 | Portal con su propio cliente HTTP | El portal no puede tocar la sesión por error |

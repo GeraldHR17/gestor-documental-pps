@@ -9,8 +9,8 @@ Palmares.
 
 ## Qué hace
 
-- **Panel interno** para funcionarios: registro de documentos PDF con
-  metadatos y versiones, publicación y despublicación, clasificación por la
+- **Panel interno** para funcionarios: registro de documentos (PDF, Word,
+  Excel o CSV) con metadatos y versiones, publicación y despublicación, clasificación por la
   taxonomía ITSP (categorías de hasta 10 niveles), tipos documentales,
   dependencias y etiquetas, usuarios con roles y permisos, bitácora de
   auditoría y reportes.

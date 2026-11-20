@@ -139,7 +139,9 @@ incógnito, sin haber iniciado sesión.
 3. Al pulsar una subsección, aparece la lista de documentos. Si la
    subsección tiene a su vez subcategorías, aparecen sus cuadros, y así
    hacia abajo.
-4. Los botones **Ver** y **Descargar** de un documento funcionan.
+4. Los botones **Ver** y **Descargar** de un documento funcionan. **Ver**
+   solo aparece en los documentos PDF; los Word, Excel y CSV tienen solo
+   **Descargar**.
 5. Pruébelo también desde un teléfono.
 
 Dentro del recuadro no hay una línea de «migas» (Transparencia › Sección ›

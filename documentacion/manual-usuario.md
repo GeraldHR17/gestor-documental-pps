@@ -21,7 +21,7 @@
 Muni Data es el sistema de la Municipalidad de Palmares para guardar,
 ordenar y publicar sus documentos institucionales. Con él usted puede:
 
-- registrar documentos en PDF y conservar todas sus versiones;
+- registrar documentos en PDF, Word, Excel o CSV y conservar todas sus versiones;
 - clasificarlos según el Índice de Transparencia del Sector Público (ITSP);
 - publicarlos en el portal de transparencia del sitio web municipal;
 - consultar quién hizo cada cambio, gracias a la bitácora.
@@ -202,13 +202,16 @@ PUBLICAR** marca lo que ya está completo.
 
 **Paso 1. Archivo**
 
-1. Arrastre el PDF al recuadro o selecciónelo desde su computadora.
+1. Arrastre el archivo (PDF, Word, Excel o CSV) al recuadro o selecciónelo desde su computadora.
 2. El sistema lo revisa. Si está bien, muestra «Validación superada: formato
-   PDF permitido y tamaño dentro del límite institucional.».
+   permitido y tamaño dentro del límite institucional.».
 3. Pulse **Continuar**.
 
-> **Advertencia:** solo se aceptan archivos PDF de hasta 40 MB. Si el archivo
-> es de otro tipo o más grande, el sistema lo rechaza y le dice el motivo.
+> **Advertencia:** solo se aceptan archivos PDF, Word (`.docx`), Excel
+> (`.xlsx`) o CSV de hasta 40 MB. Si el archivo es de otro tipo o más grande,
+> el sistema lo rechaza y le dice el motivo. Los formatos antiguos `.doc` y
+> `.xls`, y los que tienen macros, no se aceptan: guárdelos como `.docx` o
+> `.xlsx`.
 
 ![Paso 1 del registro con un PDF cargado y validado](imagenes/manual-usuario/07-registro-paso-1.png)
 
@@ -255,7 +258,9 @@ Pulse el título o el ojo de un documento para ver su detalle:
 - **Metadatos:** categoría, tipo, año, descripción, dependencia, etiquetas,
   quién lo registró y cuándo se publicó.
 - **Vista previa:** el PDF dentro de la página. La lista de la derecha
-  permite elegir qué versión ver.
+  permite elegir qué versión ver. Word, Excel y CSV no tienen vista previa:
+  se muestra el nombre, el tipo y el tamaño del archivo con un botón
+  **Descargar**.
 - **Historial de versiones:** cada versión con su archivo, quién la cargó y
   su código de integridad (**SHA-256**). Los iconos permiten ver o descargar
   cualquier versión, no solo la vigente.
@@ -281,7 +286,7 @@ nueva.
 ### 5.6 Cargar una nueva versión
 
 1. En el detalle, pulse **Nueva versión**.
-2. Seleccione el PDF nuevo y, si quiere, escriba un **Comentario de la
+2. Seleccione el archivo nuevo (puede ser de otro tipo que el anterior) y, si quiere, escriba un **Comentario de la
    versión** (por ejemplo, qué se corrigió).
 3. Pulse **Cargar versión** y confirme.
 
@@ -470,8 +475,9 @@ indica dónde está la persona.
 En una subsección aparece la lista de documentos con su título, descripción,
 etiquetas, dependencia, fecha de publicación, páginas y tamaño.
 
-- **Ver** abre el PDF en una pestaña nueva.
-- **Descargar** guarda el PDF en la computadora.
+- **Ver** abre el PDF en una pestaña nueva. Solo aparece en los PDF.
+- **Descargar** guarda el archivo en la computadora. Aparece en todos los
+  documentos, y es la única opción para Word, Excel y CSV.
 
 ![Lista de documentos publicados con los botones Ver y Descargar](imagenes/manual-usuario/21-portal-documentos.png)
 
@@ -513,8 +519,9 @@ La sesión dura como máximo 8 horas.
 | «Debe verificar su correo electrónico antes de iniciar sesión» | Correo sin verificar | Abra el enlace de verificación recibido |
 | «El enlace de recuperación no es válido o ha expirado» | El enlace venció o ya se usó | Solicite otro |
 | «No tiene permisos para realizar esta acción» | Su rol no lo permite | Consulte con la persona administradora |
-| «El archivo supera el tamaño máximo permitido de 40 MB» | PDF demasiado grande | Reduzca el archivo |
-| «El archivo debe tener extensión .pdf» | No es un PDF | Convierta el documento a PDF |
+| «El archivo supera el tamaño máximo permitido de 40 MB» | Archivo demasiado grande | Reduzca el archivo |
+| «El archivo debe ser PDF, Word (.docx), Excel (.xlsx) o CSV» | Tipo de archivo no admitido | Guárdelo en uno de esos formatos |
+| «El formato .doc (Word 97-2003) no se admite...» | Formato antiguo de Office (también `.xls`) | Guárdelo como `.docx` o `.xlsx` |
 | «El correo ya se encuentra registrado» | Ya existe una cuenta con ese correo | Busque la cuenta existente |
 | «Demasiadas solicitudes, espere un momento» | Muchas consultas seguidas | Espere un minuto |
 | «Esta sección no está disponible» (portal) | La sección no existe o está inactiva | Use **Ver todas las secciones** |
@@ -535,4 +542,4 @@ La sesión dura como máximo 8 horas.
 | Publicado | Documento visible en el portal |
 | Rol | Conjunto de permisos asignado a una cuenta |
 | SHA-256 | Código que permite comprobar que un archivo no fue alterado |
-| Versión | Cada archivo PDF cargado para un mismo documento |
+| Versión | Cada archivo cargado para un mismo documento |
