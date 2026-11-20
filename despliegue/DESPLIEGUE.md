@@ -797,6 +797,103 @@ código anterior las lista pero sus selectores de documento solo saben de
 dos niveles, y su portal no las muestra. No se pierde nada: los datos
 siguen en la base y vuelven a verse al desplegar otra vez esta versión.
 
+### 6.3 Actualización 3: documentos en Word, Excel y CSV
+
+Además de PDF, un documento (y cada versión nueva) admite Word (`.docx`),
+Excel (`.xlsx`) y CSV, hasta 40 MB. Se rechazan `.doc`, `.xls` y los
+formatos con macros (`.docm`, `.xlsm`...), con un mensaje que sugiere
+guardar como `.docx` o `.xlsx`. El visor del detalle y el botón «Ver» del
+portal siguen siendo solo para PDF; Word, Excel y CSV se descargan.
+
+**Trae un script SQL**, `11-tipos-archivo-documentos.sql`. No agrega
+columnas ni cambia filas: el tipo de cada versión ya lo guarda
+`versiones_documentos.mime_type`, y el script solo amplía la restricción
+`chk_versiones_mime`, que aceptaba únicamente `application/pdf`, a los
+cuatro tipos. Es idempotente y lo aplica `preparar-base-datos.ps1
+-SoloScripts` con el usuario administrativo (`munidata_app` no tiene
+permisos para cambiar el esquema). Las URL del portal no cambian: no hay
+que tocar nada en WordPress.
+
+1. **PATH de MySQL, solo en esta consola.** `preparar-base-datos.ps1` y
+   `respaldar.ps1` necesitan `mysql.exe` y `mysqldump.exe`. Si no están en
+   el `PATH`, agregue la carpeta `bin` de MySQL **solo para esta consola**
+   (ajuste la ruta a la instalación real):
+
+   ```
+   $env:Path = "C:\ruta\a\MySQL\bin;" + $env:Path
+   ```
+
+2. **Respaldo previo.** `respaldar.ps1`, y compruebe que se creó la carpeta
+   del día con `base-datos.sql.gz` y `documentos.zip`.
+3. **`git status` limpio.** Si muestra cambios, deténgase.
+4. **Anote el commit actual** con `git rev-parse HEAD` y haga `git pull`.
+5. **Migración.** `preparar-base-datos.ps1 -SoloScripts`. Antes de aplicar
+   nada, el script comprueba que la tabla de control no tenga huecos: con
+   el estado de la VM (`01` a `05` y `07` a `10` registrados, sin el `06`)
+   sigue adelante. Debe:
+   - mostrar `YA ESTA` para `01` a `10`, `OMITIDO` para el `06` y
+     `APLICANDO 11-tipos-archivo-documentos.sql` como **único** script
+     aplicado («Scripts aplicados ahora : 1»);
+   - **no** pedir ni cambiar la contraseña de `munidata_app` (dice
+     «-SoloScripts: no se pide ni se cambia la contrasena de munidata_app»);
+   - terminar con «Base de datos preparada correctamente».
+
+   Si se detiene con «Se detiene sin ejecutar nada», no registre scripts a
+   mano: vea la sección 6.1.
+6. **Despliegue.** `desplegar.ps1`, con los mismos parámetros de siempre.
+7. **Verificación automática.** `verificar-despliegue.ps1 -UrlPublica ...`.
+8. **Verificación manual, sin guardar datos reales.** No hay borrado
+   físico: un archivo de prueba subido en producción queda para siempre.
+   - **Documentos existentes.** Abra el detalle de varios PDF: el visor se
+     ve igual que antes, con su número de páginas, y la insignia «PDF» en el
+     listado, en el detalle y en el historial. Descargue uno.
+   - **Registrar documento**, paso 1: la zona de carga dice «PDF, Word
+     (.docx), Excel (.xlsx) o CSV, hasta 40 MB», y al elegir un `.xls` o un
+     `.doc` muestra el mensaje con la sugerencia. **Salga sin guardar.**
+   - **Portal.** Abra `iframes/prueba-vista.html` por https: cada documento
+     muestra su tipo, y los PDF conservan «Ver» y «Descargar» como antes.
+     Pruebe en un teléfono o a 360 px de ancho.
+   - **Consola del navegador** (F12) sin errores en esas páginas.
+   - **Subir un archivo de cada tipo** solo si el supervisor lo autoriza
+     y con un documento que de todas formas deba publicarse: en Word,
+     Excel y CSV el detalle muestra una tarjeta con «Descargar» en lugar
+     del visor, y en el portal solo aparece «Descargar».
+
+Comandos, en orden:
+
+```
+cd C:\munidata\gestor-documental-pps
+$env:Path = "C:\ruta\a\MySQL\bin;" + $env:Path
+powershell -ExecutionPolicy Bypass -File .\despliegue\respaldar.ps1
+git status
+git rev-parse HEAD
+git pull
+powershell -ExecutionPolicy Bypass -File .\despliegue\preparar-base-datos.ps1 -SoloScripts
+powershell -ExecutionPolicy Bypass -File .\despliegue\desplegar.ps1 -RutaHtdocs "C:\Apache24\htdocs" -RutaNssm "C:\tools\nssm.exe"
+powershell -ExecutionPolicy Bypass -File .\despliegue\verificar-despliegue.ps1 -UrlPublica "https://su-servidor-real/munipalmares/wp-munidata"
+```
+
+**Archivos cercanos a 40 MB.** Apache limita el cuerpo de las peticiones a
+la API a 40 MiB (`LimitRequestBody` en `apache\munidata.conf`), y ese
+límite cuenta el formulario completo, no solo el archivo. Un archivo de
+39,9 MB puede recibir un error 413 de Apache aunque la aplicación lo
+admita. Ya pasaba con los PDF; esta actualización no lo cambia.
+
+**Reversión.**
+
+1. `revertir.ps1` (sección 7) restaura el backend y el frontend anteriores.
+2. **No hace falta restaurar la base.** La restricción nueva acepta todo
+   lo que aceptaba la anterior y `mime_type` conserva su valor por defecto,
+   así que el backend anterior funciona sobre la base migrada.
+3. Deje el repositorio en el commit anotado en el paso 4 con `git checkout`
+   y el hash completo; cuando ya no lo necesite, `git checkout main`.
+
+Si con la versión nueva se llegaron a subir archivos Word, Excel o CSV, el
+backend anterior los sigue listando y descargando, pero su detalle intenta
+mostrarlos en el visor, que no los presenta, y su portal les ofrece «Ver».
+No se pierde nada: al desplegar otra vez esta versión vuelven a mostrarse
+bien.
+
 ---
 
 ## 7. Rollback
@@ -838,7 +935,8 @@ Genera en `C:\munidata\respaldos\<fecha-hora>`:
 - `base-datos.sql.gz` — volcado con `mysqldump --single-transaction`,
   comprimido. Esa opción toma una instantánea coherente sin bloquear las
   tablas, así que el sistema sigue funcionando durante el respaldo.
-- `documentos.zip` — copia comprimida de los PDF.
+- `documentos.zip` — copia comprimida de los archivos de los documentos
+  (PDF, Word, Excel y CSV).
 
 Conserva las 14 carpetas más recientes y borra las anteriores. **Ojo:** en
 `C:\munidata\respaldos` también caen las carpetas que crea `desplegar.ps1`
