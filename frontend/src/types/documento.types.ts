@@ -1,5 +1,7 @@
 // src/types/documento.types.ts
 
+import type { TipoArchivo } from '@/lib/documentos.config';
+
 export type EstadoDocumento = 'BORRADOR' | 'PUBLICADO' | 'INACTIVO';
 
 /** Par id/nombre de las etiquetas asociadas a un documento. */
@@ -17,7 +19,9 @@ export interface VersionDocumentoDto {
   algoritmoHash: string;
   tamanoBytes: number;
   mimeType: string;
-  /** `null` si el servidor no pudo interpretar el PDF al cargarlo. */
+  /** pdf, docx, xlsx o csv. Una versión nueva puede ser de otro tipo que la anterior. */
+  tipoArchivo: TipoArchivo;
+  /** Solo PDF: `null` en los demás tipos o si el servidor no pudo interpretarlo. */
   numeroPaginas: number | null;
   comentarioVersion: string | null;
   fechaCarga: string;

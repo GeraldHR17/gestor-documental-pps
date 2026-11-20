@@ -9,6 +9,8 @@
 // es cosa de la vista (ver `formatearFechaPublicacion` en
 // `lib/portalPublico.config.ts`).
 
+import type { TipoArchivo } from '@/lib/documentos.config';
+
 /** Subsección del índice ITSP: una hoja del árbol, sin hijos. */
 export interface SubseccionPublicaDto {
   /** Código de la base en minúsculas, p. ej. `itsp-01-02`. Es lo que va en la URL. */
@@ -84,10 +86,12 @@ export interface DocumentoPublicoDto {
   /** Nombre del tipo documental, no su identificador. */
   tipoDocumento: string;
   dependencia: string | null;
-  /** De la versión vigente. `null` si el PDF no se pudo interpretar al cargarlo. */
+  /** De la versión vigente. Solo PDF: `null` en los demás tipos o si no se pudo interpretar. */
   numeroPaginas: number | null;
   /** De la versión vigente. */
   tamanoBytes: number;
+  /** Tipo de la versión vigente. «Ver» solo se ofrece para pdf. */
+  tipoArchivo: TipoArchivo;
   /** Solo los nombres. */
   etiquetas: string[];
 }

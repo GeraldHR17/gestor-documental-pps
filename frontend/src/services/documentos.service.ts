@@ -1,7 +1,7 @@
 // src/services/documentos.service.ts
 //
 // El registro y las nuevas versiones viajan como `multipart/form-data`
-// porque llevan el PDF adjunto; la edición de metadatos es JSON, ya que no
+// porque llevan el archivo adjunto; la edición de metadatos es JSON, ya que no
 // toca el archivo.
 //
 // El visor y la descarga NO usan un enlace directo al endpoint: la API

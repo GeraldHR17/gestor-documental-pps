@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// Zona de carga del PDF: clic-para-seleccionar y arrastrar-y-soltar. Los
-// dos caminos terminan en la misma función (`procesar`), que a su vez
-// delega en `inspeccionarArchivoPdf`: así el archivo soltado pasa por
-// exactamente las mismas comprobaciones que el elegido con clic —
-// extensión, mime, tamaño y firma `%PDF-` — y no hay dos criterios.
+// Zona de carga del archivo (PDF, Word, Excel o CSV): clic-para-seleccionar
+// y arrastrar-y-soltar. Los dos caminos terminan en la misma función
+// (`procesar`), que a su vez delega en `inspeccionarArchivo`: así el archivo
+// soltado pasa por exactamente las mismas comprobaciones que el elegido con
+// clic —extensión, tamaño y firma del contenido— y no hay dos criterios.
+// El nombre del componente se conserva de cuando solo admitía PDF.
 //
 // Cuando el archivo es válido, la zona se convierte en la tarjeta del
 // archivo (nombre, tamaño, páginas, "carga completada") con el enlace
@@ -11,19 +12,21 @@
 import { computed, ref } from 'vue';
 import {
   TAMANO_MAXIMO_ARCHIVO_MB,
+  ACCEPT_TIPOS_PERMITIDOS,
+  DESCRIPCION_TIPOS_PERMITIDOS,
   formatearTamano,
-  inspeccionarArchivoPdf,
-  type ArchivoPdfInspeccionado,
+  inspeccionarArchivo,
+  type ArchivoInspeccionado,
 } from '@/lib/documentos.config';
 
 const props = defineProps<{
-  modelValue: ArchivoPdfInspeccionado | null;
+  modelValue: ArchivoInspeccionado | null;
   /** Texto de la tarjeta bajo la barra, ej. "Validación superada...". */
   mensajeValidacion?: string;
   deshabilitado?: boolean;
 }>();
 
-const emit = defineEmits<{ 'update:modelValue': [valor: ArchivoPdfInspeccionado | null] }>();
+const emit = defineEmits<{ 'update:modelValue': [valor: ArchivoInspeccionado | null] }>();
 
 const entradaArchivo = ref<HTMLInputElement | null>(null);
 const arrastrandoEncima = ref(false);
@@ -32,12 +35,18 @@ const error = ref<string | null>(null);
 
 const resumenArchivo = computed(() => {
   if (!props.modelValue) return '';
-  const { archivo, numeroPaginas } = props.modelValue;
-  const paginas =
-    numeroPaginas === null
-      ? 'páginas no determinadas'
-      : `${numeroPaginas} ${numeroPaginas === 1 ? 'página' : 'páginas'}`;
-  return `${formatearTamano(archivo.size)} · ${paginas} · carga completada`;
+  const { archivo, numeroPaginas, tipo } = props.modelValue;
+  const partes = [formatearTamano(archivo.size)];
+  // Las páginas solo existen en el PDF; en los demás tipos no se muestran.
+  if (tipo.tipo === 'pdf') {
+    partes.push(
+      numeroPaginas === null
+        ? 'páginas no determinadas'
+        : `${numeroPaginas} ${numeroPaginas === 1 ? 'página' : 'páginas'}`,
+    );
+  }
+  partes.push('carga completada');
+  return partes.join(' · ');
 });
 
 async function procesar(archivo: File | null): Promise<void> {
@@ -46,7 +55,7 @@ async function procesar(archivo: File | null): Promise<void> {
   inspeccionando.value = true;
   error.value = null;
   try {
-    const inspeccion = await inspeccionarArchivoPdf(archivo);
+    const inspeccion = await inspeccionarArchivo(archivo);
     if (inspeccion.error) {
       error.value = inspeccion.error;
       emit('update:modelValue', null);
@@ -68,7 +77,7 @@ function manejarSeleccion(evento: Event): void {
 
 function manejarSoltar(evento: DragEvent): void {
   arrastrandoEncima.value = false;
-  // Con varios archivos se toma el primero: el documento lleva un solo PDF.
+  // Con varios archivos se toma el primero: cada versión lleva un solo archivo.
   void procesar(evento.dataTransfer?.files?.[0] ?? null);
 }
 
@@ -88,9 +97,9 @@ function reemplazar(): void {
     <input
       ref="entradaArchivo"
       type="file"
-      accept="application/pdf,.pdf"
+      :accept="ACCEPT_TIPOS_PERMITIDOS"
       class="sr-only"
-      aria-label="Seleccionar archivo PDF"
+      aria-label="Seleccionar archivo PDF, Word, Excel o CSV"
       :disabled="deshabilitado"
       @change="manejarSeleccion"
     />
@@ -104,7 +113,7 @@ function reemplazar(): void {
         class="w-12 h-12 shrink-0 rounded-secondary bg-panel text-pure-white font-label-sm text-label-sm flex items-center justify-center"
         aria-hidden="true"
       >
-        PDF
+        {{ modelValue.tipo.etiqueta }}
       </div>
       <div class="min-w-0 flex-1 flex flex-col gap-1">
         <p class="font-body-lg text-body-lg font-semibold text-on-surface truncate">
@@ -152,10 +161,10 @@ function reemplazar(): void {
         upload_file
       </span>
       <p class="font-body-lg text-body-lg text-on-surface">
-        {{ inspeccionando ? 'Verificando el archivo...' : 'Arrastre el PDF aquí o haga clic para seleccionarlo' }}
+        {{ inspeccionando ? 'Verificando el archivo...' : 'Arrastre el archivo aquí o haga clic para seleccionarlo' }}
       </p>
       <p class="font-body-md text-body-md text-secondary">
-        Sólo archivos PDF, hasta {{ TAMANO_MAXIMO_ARCHIVO_MB }} MB.
+        {{ DESCRIPCION_TIPOS_PERMITIDOS }}, hasta {{ TAMANO_MAXIMO_ARCHIVO_MB }} MB.
       </p>
     </div>
 

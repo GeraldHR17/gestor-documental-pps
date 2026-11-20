@@ -22,7 +22,8 @@ import ModalConfirmacion from '@/components/ModalConfirmacion.vue';
 import SelectorMultiple from '@/components/SelectorMultiple.vue';
 import SelectorBusqueda, { type OpcionBusqueda } from '@/components/SelectorBusqueda.vue';
 import ZonaCargaPdf from '@/components/ZonaCargaPdf.vue';
-import { formatearTamano, type ArchivoPdfInspeccionado } from '@/lib/documentos.config';
+import InsigniaTipoArchivo from '@/components/InsigniaTipoArchivo.vue';
+import { formatearTamano, type ArchivoInspeccionado } from '@/lib/documentos.config';
 import {
   LONGITUD_MAXIMA_DESCRIPCION_DOCUMENTO,
   LONGITUD_MAXIMA_TITULO_DOCUMENTO,
@@ -49,7 +50,7 @@ const error = ref<string | null>(null);
 
 // ---------- Paso 1: archivo ----------
 
-const archivoInspeccionado = ref<ArchivoPdfInspeccionado | null>(null);
+const archivoInspeccionado = ref<ArchivoInspeccionado | null>(null);
 
 // ---------- Paso 2: metadatos ----------
 
@@ -121,7 +122,7 @@ const metadatosValidos = computed(() => Object.values(errores.value).every((e) =
 // que exige la API para publicar (VP-03). La descripción no está porque
 // no es obligatoria; la dependencia y las etiquetas tampoco.
 const requisitos = computed(() => [
-  { etiqueta: 'Archivo PDF válido', cumplido: archivoInspeccionado.value !== null },
+  { etiqueta: 'Archivo válido', cumplido: archivoInspeccionado.value !== null },
   { etiqueta: 'Título y año', cumplido: errores.value.titulo === null && errores.value.anio === null },
   {
     etiqueta: 'Categoría ITSP',
@@ -276,7 +277,7 @@ onMounted(async () => {
 });
 
 const PASOS: Array<{ numero: Paso; titulo: string; subtitulo: string }> = [
-  { numero: 1, titulo: 'Archivo', subtitulo: 'PDF validado' },
+  { numero: 1, titulo: 'Archivo', subtitulo: 'Archivo validado' },
   { numero: 2, titulo: 'Metadatos', subtitulo: 'Clasificación ITSP' },
   { numero: 3, titulo: 'Revisión', subtitulo: 'Confirmar y publicar' },
 ];
@@ -293,7 +294,7 @@ const PASOS: Array<{ numero: Paso; titulo: string; subtitulo: string }> = [
         Nuevo documento
       </h1>
       <p class="font-body-lg text-body-lg text-secondary mt-2">
-        Cargue el PDF, clasifíquelo y decida si queda como borrador o se publica de inmediato.
+        Cargue el archivo, clasifíquelo y decida si queda como borrador o se publica de inmediato.
       </p>
     </div>
 
@@ -341,7 +342,7 @@ const PASOS: Array<{ numero: Paso; titulo: string; subtitulo: string }> = [
         <h2 class="font-headline-sm text-headline-sm text-on-surface">Archivo</h2>
         <ZonaCargaPdf
           v-model="archivoInspeccionado"
-          mensaje-validacion="Validación superada: formato PDF permitido y tamaño dentro del límite institucional."
+          mensaje-validacion="Validación superada: formato permitido y tamaño dentro del límite institucional."
         />
         <div
           class="flex flex-col sm:flex-row items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-surface-alt"
@@ -375,7 +376,7 @@ const PASOS: Array<{ numero: Paso; titulo: string; subtitulo: string }> = [
 
         <ZonaCargaPdf
           v-model="archivoInspeccionado"
-          mensaje-validacion="Validación superada: formato PDF permitido y tamaño dentro del límite institucional."
+          mensaje-validacion="Validación superada: formato permitido y tamaño dentro del límite institucional."
         />
 
         <div>
@@ -572,11 +573,14 @@ const PASOS: Array<{ numero: Paso; titulo: string; subtitulo: string }> = [
         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm font-body-md text-body-md">
           <div class="sm:col-span-2">
             <dt class="text-tertiary font-label-sm text-label-sm uppercase">Archivo</dt>
-            <dd class="text-on-surface">
-              {{ archivoInspeccionado?.archivo.name }}
+            <dd class="text-on-surface flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              <InsigniaTipoArchivo :tipo="archivoInspeccionado?.tipo.tipo" />
+              <span class="break-all">{{ archivoInspeccionado?.archivo.name }}</span>
               <span class="text-secondary">
                 · {{ formatearTamano(archivoInspeccionado?.archivo.size ?? 0) }}
-                <template v-if="archivoInspeccionado?.numeroPaginas !== null">
+                <template
+                  v-if="archivoInspeccionado?.tipo.tipo === 'pdf' && archivoInspeccionado?.numeroPaginas !== null"
+                >
                   · {{ archivoInspeccionado?.numeroPaginas }}
                   {{ archivoInspeccionado?.numeroPaginas === 1 ? 'página' : 'páginas' }}
                 </template>
