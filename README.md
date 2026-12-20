@@ -195,5 +195,4 @@ Apache, la restauración y la solución de problemas, está en
 Gerald Huertas Rodríguez — Práctica Profesional Supervisada, Universidad
 Nacional, 2026.
 
-Proyecto privado (`"private": true`, licencia `UNLICENSED` en
-`backend/package.json`).
+Repositorio público con fines de portafolio. El código no tiene licencia de uso abierta (`UNLICENSED` en `backend/package.json`; el `"private": true` de ese archivo solo impide publicarlo en npm). Las credenciales y datos de acceso que aparecen en los scripts y plantillas son de prueba.
