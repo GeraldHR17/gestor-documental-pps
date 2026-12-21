@@ -1,3 +1,5 @@
+[English](README.md) | **Español**
+
 # Muni Data
 
 **Sistema Integral de Gestión Documental y Portal Web de Gobierno Abierto y
