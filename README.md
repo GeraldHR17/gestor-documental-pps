@@ -13,6 +13,27 @@ Project for the Supervised Professional Internship (PPS) at the Universidad Naci
 - **Internal dashboard** for municipal staff: document registration (PDF, Word, Excel or CSV) with metadata and versioning, publishing and unpublishing, classification under the ITSP taxonomy (Public Sector Transparency Index, with categories up to 10 levels deep), document types, departments and tags, users with roles and permissions, an audit log and reports.
 - **Public transparency portal**, read-only and with no login, embedded in WordPress through iframes. Citizens can browse, view and download the published documents from there.
 
+## Screenshots
+
+The interface is in Spanish. All the data shown is sample data.
+
+<table>
+<tr>
+<td colspan="2"><img src="docs/images/01-dashboard.png" alt="Internal dashboard with key figures, recent documents and pending publications" width="100%"><br><sub><b>Internal dashboard:</b> key figures, recent documents and items pending publication.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/02-login.png" alt="Login page with institutional accounts" width="100%"><br><sub><b>Login</b> with institutional accounts (JWT authentication).</sub></td>
+<td width="50%"><img src="docs/images/03-public-portal.png" alt="Public transparency portal organized by ITSP sections" width="100%"><br><sub><b>Public transparency portal,</b> organized by ITSP sections.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/04-document-detail.png" alt="Document detail with metadata, preview and version history" width="100%"><br><sub><b>Document detail:</b> metadata, preview and version history with SHA-256 integrity.</sub></td>
+<td width="50%"><img src="docs/images/05-roles-permissions.png" alt="Roles and permissions matrix" width="100%"><br><sub><b>Roles and permissions</b> matrix (RBAC).</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/images/06-audit-log.png" alt="Audit log of system operations" width="100%"><br><sub><b>Audit log:</b> who did what, on which record and when.</sub></td>
+</tr>
+</table>
+
 ## Stack
 
 | Layer | Technology |
