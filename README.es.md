@@ -20,6 +20,27 @@ Palmares.
   WordPress incrusta por iframes. Desde ahí la ciudadanía consulta,
   visualiza y descarga los documentos publicados.
 
+## Capturas de pantalla
+
+La interfaz está en español. Todos los datos que se muestran son de ejemplo.
+
+<table>
+<tr>
+<td colspan="2"><img src="docs/images/01-dashboard.png" alt="Panel interno con cifras clave, documentos recientes y pendientes de publicación" width="100%"><br><sub><b>Panel interno:</b> cifras clave, documentos recientes y pendientes de publicación.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/02-login.png" alt="Pantalla de inicio de sesión con cuenta institucional" width="100%"><br><sub><b>Inicio de sesión</b> con cuenta institucional (autenticación JWT).</sub></td>
+<td width="50%"><img src="docs/images/03-public-portal.png" alt="Portal público de transparencia organizado por secciones del ITSP" width="100%"><br><sub><b>Portal público de transparencia,</b> organizado por secciones del ITSP.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/04-document-detail.png" alt="Detalle de documento con metadatos, vista previa e historial de versiones" width="100%"><br><sub><b>Detalle de documento:</b> metadatos, vista previa e historial de versiones con integridad SHA-256.</sub></td>
+<td width="50%"><img src="docs/images/05-roles-permissions.png" alt="Matriz de roles y permisos" width="100%"><br><sub><b>Matriz de roles y permisos</b> (RBAC).</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/images/06-audit-log.png" alt="Bitácora de auditoría de las operaciones del sistema" width="100%"><br><sub><b>Bitácora de auditoría:</b> quién hizo qué, sobre qué registro y cuándo.</sub></td>
+</tr>
+</table>
+
 ## Stack
 
 | Capa | Tecnología |
